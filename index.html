@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Govt. Model School, Ratua-1 — Digital Attendance</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --primary: #0f172a;
+      --accent: #2563eb;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --bg: #eef2ff;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: linear-gradient(180deg, #e0e7ff 0%, #f1f5f9 100%); color: #0f172a; padding-bottom: 85px; min-height: 100vh; }
+
+    /* ===== হেডার ও লোগো ===== */
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #fff;
+      padding: 12px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.2);
+    }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .logo-group { display: flex; align-items: center; gap: 6px; }
+    .school-logo {
+      width: 40px; height: 40px; border-radius: 50%;
+      object-fit: cover; border: 2px solid #fff; background: #fff;
+    }
+    header h1 { margin: 0; font-size: 15px; letter-spacing: 0.2px; line-height: 1.2; }
+    header .sub { font-size: 11px; opacity: 0.9; margin-top: 3px; display: flex; align-items: center; gap: 6px; }
+    .gps-badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: 700; background: #334155; color: #fff; }
+    .gps-badge.in { background: #10b981; box-shadow: 0 0 8px rgba(16, 185, 129, 0.5); }
+    .gps-badge.out { background: #ef4444; }
+
+    /* ===== স্কুলের ছবি ও ব্যানার ===== */
+    .school-banner {
+      position: relative; width: 100%; height: 155px;
+      border-radius: 16px; overflow: hidden; margin-bottom: 14px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+      border: 1px solid #cbd5e1;
+      background: linear-gradient(135deg, #1e3a8a, #0f172a);
+    }
+    .school-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .school-banner-overlay {
+      position: absolute; inset: 0;
+      background: linear-gradient(to top, rgba(15,23,42,0.88), rgba(15,23,42,0.12));
+      display: flex; flex-direction: column; justify-content: flex-end;
+      padding: 12px 14px; color: #fff;
+    }
+    .school-banner-overlay h3 { margin: 0; font-size: 16px; font-weight: 800; }
+    .school-banner-overlay p { margin: 2px 0 0; font-size: 11px; opacity: 0.9; }
+
+    /* ===== লেআউট ও কার্ড ===== */
+    .container { padding: 14px; max-width: 720px; margin: 0 auto; }
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+      border: 1px solid #e2e8f0;
+    }
+    .card h2 {
+      margin: 0 0 12px 0;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #0f172a;
+    }
+    .card-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #fff;
+    }
+
+    /* ===== বাটন ===== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 11px 14px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+      color: #fff;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      text-decoration: none;
+      box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+      transition: transform 0.1s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn.ok { background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 4px 10px rgba(16, 185, 129, 0.25); }
+    .btn.warn { background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 4px 10px rgba(245, 158, 11, 0.25); }
+    .btn.purple { background: linear-gradient(135deg, #8b5cf6, #6d28d9); box-shadow: 0 4px 10px rgba(139, 92, 246, 0.25); }
+    .btn.outline { background: #e2e8f0; color: #0f172a; box-shadow: none; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+    select {
+      padding: 11px 12px;
+      border: 2px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      width: 100%;
+      background: #f8fafc;
+      color: #0f172a;
+      outline: none;
+    }
+    select:focus { border-color: #2563eb; background: #fff; }
+
+    /* ===== স্ট্যাটাস বক্স ===== */
+    .status-box {
+      padding: 11px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 10px;
+      background: #f1f5f9;
+      color: #334155;
+      border-left: 4px solid #64748b;
+    }
+    .status-box.ok { background: #dcfce7; color: #166534; border-left-color: #16a34a; }
+    .status-box.err { background: #fee2e2; color: #991b1b; border-left-color: #dc2626; }
+
+    /* ===== ক্যামেরা স্ক্যানিং ফ্রেম ===== */
+    .cam-wrapper {
+      position: relative;
+      width: 100%;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #0f172a;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+      margin-top: 10px;
+    }
+    .cam-wrapper video {
+      display: block;
+      width: 100%;
+      height: 260px;
+      object-fit: cover;
+      margin: 0;
+      background: #000;
+    }
+    .scan-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .scan-frame {
+      width: 185px;
+      height: 215px;
+      border: 2px dashed rgba(56, 189, 248, 0.65);
+      border-radius: 50% / 45%;
+      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.35);
+      position: relative;
+    }
+    .corner { position: absolute; width: 28px; height: 28px; border: 4px solid #10b981; }
+    .c-tl { top: 14px; left: 14px; border-right: 0; border-bottom: 0; border-radius: 8px 0 0 0; }
+    .c-tr { top: 14px; right: 14px; border-left: 0; border-bottom: 0; border-radius: 0 8px 0 0; border-color: #3b82f6; }
+    .c-bl { bottom: 14px; left: 14px; border-right: 0; border-top: 0; border-radius: 0 0 0 8px; border-color: #3b82f6; }
+    .c-br { bottom: 14px; right: 14px; border-left: 0; border-top: 0; border-radius: 0 0 8px 0; }
+
+    /* ===== ৩ কোণের লাইভ কার্ড ===== */
+    .angle-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+    .angle-card {
+      background: #f8fafc;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 8px 6px;
+      text-align: center;
+      transition: all 0.2s ease;
+    }
+    .angle-card.active { border-color: #2563eb; background: #eff6ff; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+    .angle-card.done { border-color: #16a34a; background: #f0fdf4; }
+    .angle-title { font-size: 11px; font-weight: 700; color: #1e293b; margin-bottom: 6px; }
+    .angle-preview {
+      width: 52px; height: 52px; border-radius: 10px; background: #e2e8f0;
+      margin: 0 auto 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 18px;
+    }
+    .angle-preview img { width: 100%; height: 100%; object-fit: cover; }
+    .angle-status { font-size: 10px; font-weight: 700; color: #64748b; }
+    .angle-card.done .angle-status { color: #16a34a; }
+    .angle-card.active .angle-status { color: #2563eb; }
+
+    /* ===== গ্রুপ হাজিরার স্ট্যাটাস কার্ড ===== */
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 12px; }
+    .stat-card { border-radius: 12px; padding: 10px 8px; text-align: center; font-weight: 700; }
+    .stat-card .num { font-size: 20px; line-height: 1.2; }
+    .stat-card .lbl { font-size: 11px; margin-top: 2px; opacity: 0.85; }
+    .stat-total { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .stat-present { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+    .stat-absent { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+
+    .absent-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 10px;
+      margin-bottom: 6px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      font-size: 13px;
+    }
+
+    /* ===== অ্যালার্ট কার্ড ===== */
+    .alert-item { padding: 12px; border-radius: 12px; margin-bottom: 10px; font-size: 13px; border-left: 5px solid #cbd5e1; background: #f8fafc; }
+    .alert-item.urgent { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+    .alert-item.remind { background: #fef9c3; border-color: #d97706; color: #78350f; }
+    .alert-item.info { background: #eff6ff; border-color: #2563eb; color: #1e3a8a; }
+    pre { white-space: pre-wrap; background: #f8fafc; padding: 10px; border-radius: 10px; font-size: 12px; border: 1px solid #cbd5e1; margin: 8px 0; }
+
+    /* ===== নিচের ট্যাব বার ===== */
+    .tab-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: #fff;
+      border-top: 1px solid #cbd5e1;
+      display: flex;
+      z-index: 30;
+      box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.06);
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 10px 4px;
+      border: none;
+      background: transparent;
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748b;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .tab-btn span.ico { font-size: 16px; }
+    .tab-btn.active { color: var(--accent); border-top: 3px solid var(--accent); background: #eff6ff; }
+    .page { display: none; }
+    .page.active { display: block; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="logo-group">
+      <img src="./wb-logo.png" alt="WB Govt" class="school-logo" onerror="this.style.display='none'">
+      <img src="./logo.png" alt="School Logo" class="school-logo" onerror="this.style.display='none'">
+    </div>
+    <div>
+      <h1>Govt. Model School, Ratua-1</h1>
+      <div class="sub">Digital Attendance • <span id="gpsBadge" class="gps-badge">GPS চেক হচ্ছে...</span></div>
+    </div>
+  </div>
+  <button class="btn outline" style="font-size:11px;padding:7px 11px;border-radius:99px;" onclick="toggleAdminMode()" id="adminBtn">🔒 Admin</button>
+</header>
+
+<div class="container">
+  <!-- স্কুলের ছবি ও স্বাগতম ব্যানার -->
+  <div class="school-banner">
+    <img src="./school.jpg" alt="Govt. Model School, Ratua-1" onerror="this.style.display='none'">
+    <div class="school-banner-overlay">
+      <h3>Govt. Model School, Ratua-1</h3>
+      <p>ডিজিটাল হাজিরা ও উপস্থিতি ব্যবস্থাপনা</p>
+    </div>
+  </div>
+
+  <div id="globalStatus" class="status-box">অ্যাপ ও AI মডেল লোড হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...</div>
+
+  <!-- ট্যাব ১: স্টাফ Clock-In / Clock-Out -->
+  <div id="page-staff" class="page active">
+    <div class="card">
+      <h2><span class="card-badge" style="background:linear-gradient(135deg,#10b981,#059669);">👤</span> শিক্ষক / স্টাফ হাজিরা (Blink Check)</h2>
+      <p style="font-size:12px;color:#475569;margin-top:0;">ক্যামেরার দিকে তাকিয়ে <b>২ বার চোখ পিটপিট (Blink)</b> করুন।</p>
+      <div class="cam-wrapper">
+        <video id="staffVideo" autoplay muted playsinline></video>
+        <div class="scan-overlay">
+          <div class="corner c-tl"></div>
+          <div class="corner c-tr"></div>
+          <div class="corner c-bl"></div>
+          <div class="corner c-br"></div>
+          <div class="scan-frame"></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <button class="btn ok" style="flex:1;" onclick="startStaffAttendance('IN')">✅ Clock In</button>
+        <button class="btn warn" style="flex:1;" onclick="startStaffAttendance('OUT')">🚪 Clock Out</button>
+      </div>
+      <button class="btn outline" style="width:100%;" onclick="stopCamera('staffVideo')">⏹ ক্যামেরা বন্ধ করুন</button>
+      <div id="staffStatus" class="status-box">রেডি...</div>
+    </div>
+  </div>
+
+  <!-- ট্যাব ২: গ্রুপ হাজিরা + QR ও Manual ব্যাকআপ -->
+  <div id="page-student" class="page">
+    <div class="card">
+      <h2><span class="card-badge" style="background:linear-gradient(135deg,#2563eb,#1d4ed8);">👥</span> গ্রুপ হাজিরা ও Resume Attendance</h2>
+      <div class="row">
+        <select id="classSelect" onchange="renderStudentSummary()">
+          <option value="">-- ক্লাস সিলেক্ট করুন --</option>
+        </select>
+      </div>
+      <div class="row">
+        <label class="btn purple" style="flex:1;">
+          📷 গ্রুপ ছবি তুলুন
+          <input type="file" accept="image/*" capture="environment" style="display:none" onchange="processGroupPhoto(event)" />
+        </label>
+        <button class="btn warn" style="flex:1;" onclick="toggleBackupQR()">📱 QR স্ক্যান করুন</button>
+      </div>
+      <div id="qrReaderBox" style="display:none;margin-top:10px;border-radius:12px;overflow:hidden;border:2px solid #f59e0b;"></div>
+      <div id="groupStatus" class="status-box">ক্লাস সিলেক্ট করে গ্রুপ ছবি তুলুন বা QR স্ক্যান করুন।</div>
+      <div id="studentSummary" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- ট্যাব ৩: আধুনিক ৩ কোণ Face Registration (শুধু Admin) -->
+  <div id="page-register" class="page">
+    <div class="card">
+      <h2><span class="card-badge" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);">✨</span> ৩ কোণ Face Registration</h2>
+      <select id="regPersonSelect"></select>
+
+      <div class="cam-wrapper">
+        <video id="regVideo" autoplay muted playsinline></video>
+        <div class="scan-overlay">
+          <div class="corner c-tl"></div>
+          <div class="corner c-tr"></div>
+          <div class="corner c-bl"></div>
+          <div class="corner c-br"></div>
+          <div class="scan-frame"></div>
+        </div>
+      </div>
+
+      <div class="angle-grid">
+        <div class="angle-card active" id="card-front">
+          <div class="angle-title">১. সোজা (Front)</div>
+          <div class="angle-preview" id="prev-front">🙂</div>
+          <div class="angle-status" id="stat-front">অপেক্ষমাণ</div>
+        </div>
+        <div class="angle-card" id="card-left">
+          <div class="angle-title">২. বামে (Left)</div>
+          <div class="angle-preview" id="prev-left">⬅️</div>
+          <div class="angle-status" id="stat-left">অপেক্ষমাণ</div>
+        </div>
+        <div class="angle-card" id="card-right">
+          <div class="angle-title">৩. ডানে (Right)</div>
+          <div class="angle-preview" id="prev-right">➡️</div>
+          <div class="angle-status" id="stat-right">অপেক্ষমাণ</div>
+        </div>
+      </div>
+
+      <div class="row">
+        <button class="btn" style="flex:1;" onclick="startCamera('regVideo')">📷 ক্যামেরা চালু করুন</button>
+      </div>
+      <div class="row">
+        <button class="btn outline" style="flex:1; background:#dbeafe; color:#1e40af;" onclick="captureAngle('front')">১. Front</button>
+        <button class="btn outline" style="flex:1; background:#e0e7ff; color:#3730a3;" onclick="captureAngle('left')">২. Left</button>
+        <button class="btn outline" style="flex:1; background:#fef3c7; color:#92400e;" onclick="captureAngle('right')">৩. Right</button>
+      </div>
+
+      <button class="btn ok" style="width:100%; padding:12px; font-size:14px;" id="btnSaveFace" disabled onclick="submitFaceRegistration()">💾 Save Face Data (৩ কোণ)</button>
+      <div id="regStatus" class="status-box">ব্যক্তি সিলেক্ট করে ক্যামেরা চালু করুন।</div>
+    </div>
+  </div>
+
+  <!-- ট্যাব ৪: WhatsApp অ্যালার্ট (শুধু Admin) -->
+  <div id="page-alerts" class="page">
+    <div class="card">
+      <h2><span class="card-badge" style="background:linear-gradient(135deg,#ef4444,#dc2626);">🔔</span> WhatsApp অ্যালার্ট ও ছুটির নোটিশ</h2>
+      <button class="btn" style="width:100%;" onclick="loadAlerts()">🔄 সব অ্যালার্ট রিফ্রেশ করুন</button>
+      <div id="alertsContent" style="margin-top:14px;font-size:13px;">ডেটা দেখতে উপরের বাটনে ক্লিক করুন।</div>
+    </div>
+  </div>
+</div>
+
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('staff', this)"><span class="ico">👤</span>স্টাফ (Blink)</button>
+  <button class="tab-btn" onclick="switchTab('student', this)"><span class="ico">👥</span>গ্রুপ হাজিরা</button>
+  <button class="tab-btn admin-only" style="display:none;" onclick="switchTab('register', this)"><span class="ico">📸</span>Face রেজি.</button>
+  <button class="tab-btn admin-only" style="display:none;" onclick="switchTab('alerts', this)"><span class="ico">🔔</span>অ্যালার্ট</button>
+</div>
+
+<script>
+  const API_URL = "https://script.google.com/macros/s/AKfycbwVfq1idZWzl3Fno2NLH3SvtPLxBNm0hJ38RVB8adtPsFpfTbsZVRkcItxx9ByNQthp/exec";
+  const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model";
+  const QR_COOLDOWN_MINUTES = 90;
+  const QR_SCAN_HISTORY = {};
+  let LAST_QR_SCAN_TIME = 0;
+
+  let APP_DATA = null, CURRENT_GPS = { lat: null, lng: null }, REG_ANGLES = { front: null, left: null, right: null };
+  let faceMatcher = null, activeStreamMap = {}, blinkInterval = null, qrScannerInstance = null;
+  let ADMIN_PIN = "", IS_ADMIN = false;
+
+  // ক্লাস ও বার (সোম-শুক্র বনাম শনিবার) অনুযায়ী Early Departure চেক
+  function getStudentDepartureStatus(clsName, dateObj) {
+    const d = dateObj || new Date();
+    const day = d.getDay(); // 0 = রবিবার, 6 = শনিবার
+    const totalMins = d.getHours() * 60 + d.getMinutes();
+    const c = String(clsName || "").toUpperCase().trim();
+    let cutoffMins;
+    if (day === 6) {
+      cutoffMins = 13 * 60 + 30; // শনিবার: সকল ক্লাস দুপুর ১:৩০
+    } else if (
+      (c.includes("V") && !c.includes("VI") && !c.includes("VII") && !c.includes("VIII") && !c.includes("IX")) ||
+      c.includes("5")
+    ) {
+      cutoffMins = 14 * 60 + 30; // সোম-শুক্র Class V: দুপুর ২:৩০
+    } else {
+      cutoffMins = 15 * 60 + 30; // সোম-শুক্র বাকি সব ক্লাস: দুপুর ৩:৩০
+    }
+    return totalMins < cutoffMins ? "Early Departure" : "Normal Out";
+  }
+
+  async function apiCall(payload) {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    return await res.json();
+  }
+
+  window.addEventListener("load", async () => {
+    startGpsWatcher();
+    try {
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+        faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+        faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+      ]);
+      const data = await apiCall({ action: "getInitialAppData" });
+      if (!data.ok) throw new Error(data.message || "ডেটা লোড হয়নি");
+      APP_DATA = data;
+      initDropdowns();
+      buildFaceMatcher();
+      setGlobalStatus("সবকিছু রেডি! GPS ও Face AI চালু আছে।", "ok");
+    } catch (err) {
+      setGlobalStatus("লোড এরর: " + err.message, "err");
+    }
+  });
+
+  function setGlobalStatus(msg, type = "") {
+    const el = document.getElementById("globalStatus");
+    el.textContent = msg; el.className = "status-box " + type;
+  }
+
+  async function toggleAdminMode() {
+    if (IS_ADMIN) {
+      IS_ADMIN = false; ADMIN_PIN = "";
+      document.querySelectorAll(".admin-only").forEach(el => el.style.display = "none");
+      document.getElementById("adminBtn").textContent = "🔒 Admin";
+      switchTab("staff", document.querySelector(".tab-btn"));
+      return;
+    }
+    const pin = prompt("Admin PIN লিখুন:");
+    if (!pin) return;
+    const res = await apiCall({ action: "verifyAdminPin", pin });
+    if (res.ok) {
+      IS_ADMIN = true; ADMIN_PIN = pin;
+      document.querySelectorAll(".admin-only").forEach(el => el.style.display = "flex");
+      document.getElementById("adminBtn").textContent = "🔓 Logout";
+      setGlobalStatus("Admin মোড চালু হয়েছে!", "ok");
+    } else alert("ভুল PIN!");
+  }
+
+  function startGpsWatcher() {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.watchPosition(pos => {
+      CURRENT_GPS.lat = pos.coords.latitude; CURRENT_GPS.lng = pos.coords.longitude;
+      if (APP_DATA) {
+        const d = haversine(APP_DATA.config.SCHOOL_LAT, APP_DATA.config.SCHOOL_LNG, CURRENT_GPS.lat, CURRENT_GPS.lng);
+        const badge = document.getElementById("gpsBadge");
+        badge.textContent = d <= APP_DATA.config.MAX_RADIUS_METERS ? `ভিতরে (${d}m)` : `বাইরে (${d}m)`;
+        badge.className = "gps-badge " + (d <= APP_DATA.config.MAX_RADIUS_METERS ? "in" : "out");
+      }
+    }, () => { document.getElementById("gpsBadge").textContent = "GPS পারমিশন দিন"; }, { enableHighAccuracy: true });
+  }
+
+  function haversine(lat1, lon1, lat2, lon2) {
+    const R = 6371000, r = d => d * Math.PI / 180;
+    const dLat = r(lat2 - lat1), dLon = r(lon2 - lon1);
+    const a = Math.sin(dLat/2)**2 + Math.cos(r(lat1))*Math.cos(r(lat2))*Math.sin(dLon/2)**2;
+    return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  }
+
+  function initDropdowns() {
+    const clsSel = document.getElementById("classSelect");
+    APP_DATA.classes.forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; clsSel.appendChild(o); });
+    const regSel = document.getElementById("regPersonSelect");
+    APP_DATA.people.forEach(p => { const o = document.createElement("option"); o.value = p.id; o.textContent = `${p.name} (${p.category} - ${p.cls || "Staff"}) [${p.id}]`; regSel.appendChild(o); });
+  }
+
+  function buildFaceMatcher() {
+    if (!APP_DATA.faces || APP_DATA.faces.length === 0) return;
+    faceMatcher = new faceapi.FaceMatcher(APP_DATA.faces.map(f => new faceapi.LabeledFaceDescriptors(f.id, f.descriptors.map(d => new Float32Array(d)))), 0.55);
+  }
+
+  function stopQRIfRunning() {
+    const box = document.getElementById("qrReaderBox");
+    if (qrScannerInstance) {
+      qrScannerInstance.stop().catch(() => {});
+      qrScannerInstance = null;
+    }
+    if (box) box.style.display = "none";
+  }
+
+  function switchTab(name, btn) {
+    document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById("page-" + name).classList.add("active");
+    btn.classList.add("active");
+    stopQRIfRunning();
+    stopCamera("staffVideo");
+    stopCamera("regVideo");
+  }
+
+  async function startCamera(videoId) {
+    stopQRIfRunning();
+    stopCamera(videoId);
+    const statusEl = document.getElementById(videoId === "staffVideo" ? "staffStatus" : "regStatus");
+    if (statusEl) {
+      statusEl.textContent = "ক্যামেরা চালু হচ্ছে...";
+      statusEl.className = "status-box";
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: videoId === "staffVideo" ? "user" : "environment" },
+        audio: false
+      });
+      activeStreamMap[videoId] = stream;
+      const vid = document.getElementById(videoId);
+      vid.srcObject = stream;
+      vid.setAttribute("playsinline", "true");
+      vid.muted = true;
+      await vid.play();
+      if (statusEl) { statusEl.textContent = "✅ ক্যামেরা চালু হয়েছে!"; statusEl.className = "status-box ok"; }
+    } catch (err) {
+      if (statusEl) { statusEl.textContent = "ক্যামেরা এরর: " + err.name + " - " + err.message; statusEl.className = "status-box err"; }
+    }
+  }
+
+  function stopCamera(videoId) {
+    if (blinkInterval) { clearInterval(blinkInterval); blinkInterval = null; }
+    if (activeStreamMap[videoId]) {
+      activeStreamMap[videoId].getTracks().forEach(t => t.stop());
+      delete activeStreamMap[videoId];
+    }
+    const vid = document.getElementById(videoId);
+    if (vid) vid.srcObject = null;
+  }
+
+  function getEAR(eye) {
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    return (dist(eye[1], eye[5]) + dist(eye[2], eye[4])) / (2 * dist(eye[0], eye[3]));
+  }
+
+  function speakBangla(text) {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "bn-IN";
+    utter.rate = 0.95;
+    utter.pitch = 1.0;
+    const voices = window.speechSynthesis.getVoices();
+    const bnVoice = voices.find(v => v.lang.toLowerCase().startsWith("bn"));
+    if (bnVoice) utter.voice = bnVoice;
+    window.speechSynthesis.speak(utter);
+  }
+
+  async function startStaffAttendance(clockType) {
+    const status = document.getElementById("staffStatus");
+    if (!faceMatcher) {
+      status.textContent = "আগে Admin মোডে গিয়ে Face Registration করুন।";
+      status.className = "status-box err";
+      return;
+    }
+    await startCamera("staffVideo");
+    const video = document.getElementById("staffVideo");
+    let blinkCount = 0, eyeClosed = false;
+    status.textContent = "ক্যামেরার দিকে তাকান এবং ২ বার চোখ পিটপিট করুন...";
+    status.className = "status-box";
+    blinkInterval = setInterval(async () => {
+      if (!video || video.readyState < 2) return;
+      const detections = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptors();
+      if (detections.length !== 1) { status.textContent = detections.length === 0 ? "মুখ দেখা যাচ্ছে না..." : "⚠️ একাধিক মুখ আছে!"; return; }
+      const avgEAR = (getEAR(detections[0].landmarks.getLeftEye()) + getEAR(detections[0].landmarks.getRightEye())) / 2;
+      if (avgEAR < 0.22 && !eyeClosed) eyeClosed = true;
+      else if (avgEAR >= 0.25 && eyeClosed) { eyeClosed = false; blinkCount++; status.textContent = `Blink: ${blinkCount}/2`; }
+      if (blinkCount >= 2) {
+        clearInterval(blinkInterval); blinkInterval = null;
+        const match = faceMatcher.findBestMatch(detections[0].descriptor);
+        if (match.label === "unknown") { status.textContent = "❌ মুখ মেলেনি!"; stopCamera("staffVideo"); return; }
+        const person = APP_DATA.people.find(p => p.id === match.label);
+        const res = await apiCall({ action: "recordStaffClock", id: person.id, name: person.name, type: clockType, lat: CURRENT_GPS.lat, lng: CURRENT_GPS.lng });
+        status.textContent = res.message;
+        status.className = "status-box " + (res.ok ? "ok" : "err");
+        if (res.ok) {
+          speakBangla(clockType === "IN" ? "বিদ্যালয়ে আসার জন্য ধন্যবাদ।" : "বিদ্যালয়ে পরিসেবা দেওয়ার জন্য ধন্যবাদ।");
+        }
+        stopCamera("staffVideo");
+      }
+    }, 250);
+  }
+
+  async function captureAngle(angle) {
+    const video = document.getElementById("regVideo");
+    const status = document.getElementById("regStatus");
+    if (!video || video.readyState < 2) {
+      status.textContent = "আগে ক্যামেরা চালু করুন।";
+      status.className = "status-box err";
+      return;
+    }
+    const detections = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptors();
+    if (detections.length !== 1) {
+      status.textContent = "ফ্রেমে ঠিক ১ জনের মুখ থাকতে হবে।";
+      status.className = "status-box err";
+      return;
+    }
+    REG_ANGLES[angle] = Array.from(detections[0].descriptor);
+    const snap = document.createElement("canvas");
+    snap.width = 120; snap.height = 120;
+    snap.getContext("2d").drawImage(video, 0, 0, 120, 120);
+    document.getElementById("prev-" + angle).innerHTML = `<img src="${snap.toDataURL("image/jpeg", 0.7)}" />`;
+    document.getElementById("card-" + angle).className = "angle-card done";
+    document.getElementById("stat-" + angle).textContent = "✓ সম্পন্ন";
+    if (angle === "front" && !REG_ANGLES.left) document.getElementById("card-left").classList.add("active");
+    if (angle === "left" && !REG_ANGLES.right) document.getElementById("card-right").classList.add("active");
+    status.textContent = `✅ ${angle.toUpperCase()} স্ক্যান সম্পন্ন!`;
+    status.className = "status-box ok";
+    if (REG_ANGLES.front && REG_ANGLES.left && REG_ANGLES.right) {
+      document.getElementById("btnSaveFace").disabled = false;
+      status.textContent = "🎉 ৩ কোণের মুখের স্ক্যান সম্পন্ন হয়েছে! এখন Save Face Data বাটনে ট্যাপ করুন।";
+    }
+  }
+
+  async function submitFaceRegistration() {
+    const p = APP_DATA.people.find(x => x.id === document.getElementById("regPersonSelect").value);
+    const status = document.getElementById("regStatus");
+    status.textContent = "সেভ হচ্ছে...";
+    const res = await apiCall({
+      action: "saveFaceData", adminPin: ADMIN_PIN,
+      id: p.id, name: p.name, cls: p.cls, category: p.category,
+      front: REG_ANGLES.front, left: REG_ANGLES.left, right: REG_ANGLES.right,
+      lat: CURRENT_GPS.lat, lng: CURRENT_GPS.lng
+    });
+    status.textContent = res.message;
+    status.className = "status-box " + (res.ok ? "ok" : "err");
+    if (res.ok) {
+      REG_ANGLES = { front: null, left: null, right: null };
+      document.getElementById("btnSaveFace").disabled = true;
+      ["front", "left", "right"].forEach((a, i) => {
+        document.getElementById("card-" + a).className = "angle-card" + (i === 0 ? " active" : "");
+        document.getElementById("prev-" + a).textContent = i === 0 ? "🙂" : (i === 1 ? "⬅️" : "➡️");
+        document.getElementById("stat-" + a).textContent = "অপেক্ষমাণ";
+      });
+    }
+  }
+
+  async function processGroupPhoto(event) {
+    const file = event.target.files[0], cls = document.getElementById("classSelect").value, status = document.getElementById("groupStatus");
+    if (!file || !cls || !faceMatcher) { status.textContent = "ক্লাস সিলেক্ট করুন ও আগে Face DB তৈরি করুন।"; return; }
+    status.textContent = "ছবি স্ক্যান হচ্ছে...";
+    const img = await faceapi.bufferToImage(file);
+    const detections = await faceapi.detectAllFaces(img, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptors();
+    const matched = [];
+    detections.forEach(d => {
+      const m = faceMatcher.findBestMatch(d.descriptor);
+      if (m.label !== "unknown") { const p = APP_DATA.people.find(x => x.id === m.label && x.cls === cls); if (p) matched.push(p); }
+    });
+    const res = await apiCall({
+      action: "recordStudentBatch",
+      students: matched,
+      lat: CURRENT_GPS.lat,
+      lng: CURRENT_GPS.lng,
+      mode: "Group Photo",
+      departureStatus: getStudentDepartureStatus(cls)
+    });
+    status.textContent = res.message; status.className = "status-box " + (res.ok ? "ok" : "err");
+    if (res.ok) { APP_DATA.todayPresentIds = res.presentIds; renderStudentSummary(); }
+  }
+
+  function renderStudentSummary() {
+    const cls = document.getElementById("classSelect").value, box = document.getElementById("studentSummary");
+    if (!cls) { box.innerHTML = ""; return; }
+    const stuList = APP_DATA.people.filter(p => p.category.toLowerCase() === "student" && p.cls === cls);
+    const presentSet = new Set(APP_DATA.todayPresentIds.map(x => x.toLowerCase()));
+    const absent = stuList.filter(s => !presentSet.has(s.id.toLowerCase()));
+    const statsHtml = `
+      <div class="stats-grid">
+        <div class="stat-card stat-total"><div class="num">${stuList.length}</div><div class="lbl">মোট</div></div>
+        <div class="stat-card stat-present"><div class="num">${stuList.length - absent.length}</div><div class="lbl">উপস্থিত</div></div>
+        <div class="stat-card stat-absent"><div class="num">${absent.length}</div><div class="lbl">বাকি</div></div>
+      </div>`;
+    const absentHtml = absent.length === 0
+      ? "<div class='status-box ok'>🎉 সবাই উপস্থিত!</div>"
+      : absent.map(a => `<div class="absent-row"><span><b>${a.name}</b> <small style="color:#64748b">(${a.id})</small></span><button class="btn ok" style="padding:6px 12px;font-size:12px;" onclick="markManualPresent('${a.id}','${a.name}','${a.cls}')">✓ Present</button></div>`).join("");
+    box.innerHTML = statsHtml + absentHtml;
+  }
+
+  async function markManualPresent(id, name, cls) {
+    const res = await apiCall({
+      action: "recordStudentBatch",
+      students: [{ id, name, cls }],
+      lat: CURRENT_GPS.lat,
+      lng: CURRENT_GPS.lng,
+      mode: "Manual Backup",
+      departureStatus: getStudentDepartureStatus(cls)
+    });
+    document.getElementById("groupStatus").textContent = res.message;
+    if (res.ok) { APP_DATA.todayPresentIds = res.presentIds; renderStudentSummary(); }
+  }
+
+  function toggleBackupQR() {
+    const box = document.getElementById("qrReaderBox");
+    const status = document.getElementById("groupStatus");
+    if (box.style.display === "block") {
+      stopQRIfRunning();
+      return;
+    }
+    stopCamera("staffVideo");
+    stopCamera("regVideo");
+    box.style.display = "block";
+    qrScannerInstance = new Html5Qrcode("qrReaderBox");
+    qrScannerInstance.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 220, height: 220 } },
+      async (txt) => {
+        const now = Date.now();
+        if (now - LAST_QR_SCAN_TIME < 2500) return;
+        LAST_QR_SCAN_TIME = now;
+        const cleanId = String(txt).trim().toLowerCase();
+        const p = APP_DATA.people.find((x) => x.id.toLowerCase() === cleanId);
+        if (!p) {
+          status.textContent = `❌ ID পাওয়া যায়নি (${txt})`;
+          status.className = "status-box err";
+          return;
+        }
+        const cooldownMs = QR_COOLDOWN_MINUTES * 60 * 1000;
+        const lastTime = QR_SCAN_HISTORY[cleanId] || 0;
+        if (now - lastTime < cooldownMs) {
+          const minsAgo = Math.floor((now - lastTime) / 60000);
+          status.textContent = `ℹ️ ${p.name} (${p.cls}, ID: ${p.id}) — Already Present! (${minsAgo} মিনিট আগে স্ক্যান হয়েছে)`;
+          status.className = "status-box";
+          speakBangla(`${p.name}, অলরেডি প্রেজেন্ট`);
+          return;
+        }
+        const depStatus = getStudentDepartureStatus(p.cls);
+        const res = await apiCall({
+          action: "recordStudentBatch",
+          students: [{ id: p.id, name: p.name, cls: p.cls }],
+          lat: CURRENT_GPS.lat,
+          lng: CURRENT_GPS.lng,
+          mode: "QR Backup",
+          departureStatus: depStatus
+        });
+        if (res.ok) {
+          QR_SCAN_HISTORY[cleanId] = now;
+          if (res.addedCount > 0) {
+            status.textContent = `✅ ${p.name} (${p.cls}, ID: ${p.id}) — Present!`;
+            status.className = "status-box ok";
+            speakBangla(`${p.name}, প্রেজেন্ট`);
+          } else {
+            status.textContent = `ℹ️ ${p.name} (${p.cls}, ID: ${p.id}) — Already Present (আজ আগেই হাজিরা হয়েছে)।`;
+            status.className = "status-box";
+            speakBangla(`${p.name}, অলরেডি প্রেজেন্ট`);
+          }
+          APP_DATA.todayPresentIds = res.presentIds;
+          renderStudentSummary();
+        } else {
+          status.textContent = res.message;
+          status.className = "status-box err";
+        }
+      },
+      () => {}
+    );
+  }
+
+  async function loadAlerts() {
+    const box = document.getElementById("alertsContent"); box.innerHTML = "আপডেট হচ্ছে...";
+    const data = await apiCall({ action: "getAlertsSummary", adminPin: ADMIN_PIN });
+    if (!data.ok) { box.innerHTML = data.message; return; }
+    let html = "<h3>১. টানা ৩+ দিন অনুপস্থিত</h3>" + (data.absent.length === 0 ? "<div class='status-box ok'>কেউ নেই।</div>" : "");
+    data.absent.forEach(r => {
+      html += `<div class="alert-item ${String(r[1]).includes("URGENT") ? "urgent" : "remind"}"><b>${r[4]}</b> (${r[2]}) — ${r[1]}<br>${r[9] ? `<a class="btn ok" style="margin-top:8px;" href="${r[9]}" target="_blank">Send WhatsApp</a>` : "<small>নম্বর নেই</small>"}</div>`;
+    });
+    html += "<h3>২. ছুটির নোটিশ (আগামীকাল)</h3>";
+    data.holiday.forEach(r => { html += `<div class="alert-item info"><pre>${r[3]}</pre><button class="btn outline" onclick="navigator.clipboard.writeText(${JSON.stringify(r[3])})">📋 কপি করুন</button></div>`; });
+    html += "<h3>৩. মাসিক ৭০%-এর কম (ক্লাস গ্রুপ)</h3>";
+    data.monthlyGroup.forEach(r => { html += `<div class="alert-item remind"><b>${r[2]} (${r[3]} জন)</b><pre>${r[4]}</pre><button class="btn outline" onclick="navigator.clipboard.writeText(${JSON.stringify(r[4])})">📋 কপি করুন</button></div>`; });
+    box.innerHTML = html;
+  }
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
