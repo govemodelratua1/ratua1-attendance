@@ -409,6 +409,7 @@
   const API_URL = "https://script.google.com/macros/s/AKfycbwVfq1idZWzl3Fno2NLH3SvtPLxBNm0hJ38RVB8adtPsFpfTbsZVRkcItxx9ByNQthp/exec";
   const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model";
   const QR_COOLDOWN_MINUTES = 90;
+  const STAFF_COOLDOWN_MINUTES = 90;
   const QR_SCAN_HISTORY = {};
   let LAST_QR_SCAN_TIME = 0;
 
@@ -616,10 +617,29 @@
         const match = faceMatcher.findBestMatch(detections[0].descriptor);
         if (match.label === "unknown") { status.textContent = "❌ মুখ মেলেনি!"; stopCamera("staffVideo"); return; }
         const person = APP_DATA.people.find(p => p.id === match.label);
+        if (!person) { status.textContent = "❌ তথ্য পাওয়া যায়নি!"; stopCamera("staffVideo"); return; }
+
+        // ===== শিক্ষকদের জন্য ৯০ মিনিটের কুলডাউন ব্যারিয়ার (localStorage সহ) =====
+        const staffKey = `staff_clock_${person.id}_${clockType}`;
+        const lastClockTime = Number(localStorage.getItem(staffKey) || 0);
+        const now = Date.now();
+        const cooldownMs = STAFF_COOLDOWN_MINUTES * 60 * 1000;
+
+        if (now - lastClockTime < cooldownMs) {
+          const minsAgo = Math.floor((now - lastClockTime) / 60000);
+          status.textContent = `ℹ️ ${person.name} — ${minsAgo} মিনিট আগেই ${clockType} করা হয়েছে! ৯০ মিনিটের মধ্যে আবার নেওয়া হবে না।`;
+          status.className = "status-box";
+          speakBangla(`${person.name}, আপনার হাজিরা আগেই নেওয়া হয়েছে।`);
+          stopCamera("staffVideo");
+          return;
+        }
+        // =========================================================================
+
         const res = await apiCall({ action: "recordStaffClock", id: person.id, name: person.name, type: clockType, lat: CURRENT_GPS.lat, lng: CURRENT_GPS.lng });
         status.textContent = res.message;
         status.className = "status-box " + (res.ok ? "ok" : "err");
         if (res.ok) {
+          localStorage.setItem(staffKey, String(now));
           speakBangla(clockType === "IN" ? "বিদ্যালয়ে আসার জন্য ধন্যবাদ।" : "বিদ্যালয়ে পরিসেবা দেওয়ার জন্য ধন্যবাদ।");
         }
         stopCamera("staffVideo");
